@@ -24,6 +24,11 @@ export const phoneField = z
   .refine((value) => normalizePhone(value) !== null, "Enter a valid 10-digit mobile number");
 
 export const pincodeField = z.string().trim().regex(PINCODE_REGEX, "Enter a valid 6-digit pincode");
+
+export const locationInput = z.object({
+  lat: z.number().finite().min(-90).max(90),
+  lng: z.number().finite().min(-180).max(180),
+});
 export { PINCODE_REGEX };
 
 export const otpRequestInput = z.object({ phone: phoneField });

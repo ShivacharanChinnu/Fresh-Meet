@@ -257,10 +257,11 @@ async function main() {
   }
 
   const adminPhone = process.env.ADMIN_PHONE ?? "+919999999999";
+  const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase() || null;
   await prisma.user.upsert({
     where: { phone: adminPhone },
-    create: { phone: adminPhone, name: "Store Admin", role: "ADMIN" },
-    update: { role: "ADMIN", isActive: true },
+    create: { phone: adminPhone, name: "Store Admin", email: adminEmail, role: "ADMIN" },
+    update: { role: "ADMIN", isActive: true, ...(adminEmail ? { email: adminEmail } : {}) },
   });
 
   console.info(

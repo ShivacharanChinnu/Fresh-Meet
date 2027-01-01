@@ -35,7 +35,7 @@ export default async function AccountPage() {
         <div className="min-w-0">
           <p className="text-sm font-semibold text-stone-500">Hello</p>
           <h1 className="truncate text-2xl font-black tracking-tight text-ink">{user.name ?? "Welcome"}</h1>
-          <p className="text-base text-stone-600 tabular-nums">{user.phone}</p>
+          <p className="text-base text-stone-600 tabular-nums">{user.phone ?? "Not added yet"}</p>
         </div>
       </header>
 
@@ -76,7 +76,7 @@ export default async function AccountPage() {
           Your details
         </h2>
         <Card className="mt-3">
-          <ProfileForm initialName={user.name ?? ""} initialEmail={user.email ?? ""} phone={user.phone} />
+          <ProfileForm initialName={user.name ?? ""} initialEmail={user.email ?? ""} phone={user.phone ?? ""} />
         </Card>
       </section>
 

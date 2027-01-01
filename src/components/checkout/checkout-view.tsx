@@ -44,7 +44,7 @@ export function CheckoutView({
   addresses: AddressView[];
   upiEnabled: boolean;
   defaultName: string;
-  defaultPhone: string;
+  defaultPhone?: string;
 }) {
   const router = useRouter();
   const toast = useToast();

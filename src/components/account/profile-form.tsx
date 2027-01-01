@@ -47,8 +47,8 @@ export function ProfileForm({
       <Field label="Email" htmlFor="profile-email" error={errors.email} hint="Optional. We use it for receipts.">
         <Input id="profile-email" type="email" autoComplete="email" value={email} invalid={Boolean(errors.email)} onChange={(e) => setEmail(e.target.value)} />
       </Field>
-      <Field label="Mobile number" htmlFor="profile-phone" hint="This is how you sign in. Contact us to change it.">
-        <Input id="profile-phone" value={phone} readOnly disabled className="bg-stone-50 text-stone-600" />
+      <Field label="Mobile number" htmlFor="profile-phone" hint="Your number for delivery updates. Contact us to change it.">
+        <Input id="profile-phone" value={phone} placeholder="Not added yet" readOnly disabled className="bg-stone-50 text-stone-600" />
       </Field>
       <div className="flex justify-end">
         <Button type="submit" pending={pending}>

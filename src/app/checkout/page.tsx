@@ -40,7 +40,7 @@ export default async function CheckoutPage() {
           addresses={views}
           upiEnabled={settings.upiId.length > 0}
           defaultName={user.name ?? ""}
-          defaultPhone={user.phone}
+          defaultPhone={user.phone ?? undefined}
         />
       </div>
     </div>

@@ -10,8 +10,9 @@ import { rateLimit } from "@/lib/auth/rate-limit";
 import { getClientIp, PINCODE_COOKIE } from "@/lib/request";
 import { isValidPincode } from "@/lib/pincode";
 import { getAreaAvailability } from "@/lib/catalog";
+import { reverseGeocodePincode, type LocationFailure } from "@/lib/geocode";
 import { OTP_MAX_ATTEMPTS, OTP_TTL_MINUTES, PINCODE_COOKIE_DAYS } from "@/lib/config";
-import { normalizePhone, otpRequestInput, otpVerifyInput, profileInput, firstIssue } from "@/lib/validation";
+import { locationInput, normalizePhone, otpRequestInput, otpVerifyInput, profileInput, firstIssue } from "@/lib/validation";
 
 export async function requestOtp(input: { phone: string }): Promise<ActionResult<{ resendInSeconds: number }>> {
   const parsed = otpRequestInput.safeParse(input);
@@ -19,10 +20,11 @@ export async function requestOtp(input: { phone: string }): Promise<ActionResult
   const phone = normalizePhone(parsed.data.phone);
   if (!phone) return fail("Enter a valid 10-digit mobile number");
 
-  const perPhone = rateLimit(`otp-request:phone:${phone}`, 3, 10 * 60_000);
-  if (!perPhone.allowed) {
-    return fail(`Too many codes requested. Try again in ${Math.ceil(perPhone.retryAfterSeconds / 60)} minutes.`);
-  }
+  // Counted in the database, so the limit holds across serverless instances. Every code can cost an SMS.
+  const recentCodes = await db.otpChallenge.count({
+    where: { phone, createdAt: { gte: new Date(Date.now() - 10 * 60_000) } },
+  });
+  if (recentCodes >= 3) return fail("Too many codes requested. Please try again in 10 minutes.");
   const perIp = rateLimit(`otp-request:ip:${await getClientIp()}`, 20, 60 * 60_000);
   if (!perIp.allowed) return fail("Too many requests from this network. Please try again later.");
 
@@ -107,12 +109,16 @@ export async function updateProfile(input: { name: string; email: string }): Pro
   return ok();
 }
 
-export async function setDeliveryPincode(
-  pincode: string,
-): Promise<ActionResult<{ serviceable: boolean; etaMinutes: number | null; storeNames: string[] }>> {
-  const value = pincode.trim();
-  if (!isValidPincode(value)) return fail("Enter a valid 6-digit pincode");
+type DeliveryResult = { serviceable: boolean; etaMinutes: number | null; storeNames: string[] };
 
+const LOCATION_FAILURE_MESSAGES: Record<LocationFailure, string> = {
+  outside_india: "Your location is outside India. Please type your pincode.",
+  no_pincode: "We found your place but not its pincode. Please type it.",
+  busy: "Please wait a moment and try again.",
+  unavailable: "We could not find your location right now. Please type your pincode.",
+};
+
+async function applyPincode(value: string): Promise<DeliveryResult> {
   const store = await cookies();
   store.set(PINCODE_COOKIE, value, {
     httpOnly: true,
@@ -123,11 +129,28 @@ export async function setDeliveryPincode(
   });
 
   const availability = await getAreaAvailability(value);
-  return ok({
+  return {
     serviceable: availability.serviceable,
     etaMinutes: availability.etaMinutes,
     storeNames: availability.storeNames,
-  });
+  };
+}
+
+export async function setDeliveryPincode(pincode: string): Promise<ActionResult<DeliveryResult>> {
+  const value = pincode.trim();
+  if (!isValidPincode(value)) return fail("Enter a valid 6-digit pincode");
+  return ok(await applyPincode(value));
+}
+
+export async function setDeliveryPincodeFromLocation(
+  input: { lat: number; lng: number },
+): Promise<ActionResult<DeliveryResult & { pincode: string }>> {
+  const parsed = locationInput.safeParse(input);
+  if (!parsed.success) return fail("We could not read your location. Please type your pincode.");
+
+  const lookup = await reverseGeocodePincode(parsed.data.lat, parsed.data.lng);
+  if (!lookup.ok) return fail(LOCATION_FAILURE_MESSAGES[lookup.reason]);
+  return ok({ pincode: lookup.pincode, ...(await applyPincode(lookup.pincode)) });
 }
 
 export async function clearDeliveryPincode(): Promise<ActionResult> {

@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { CheckCircle2, MapPin, PencilLine, XCircle } from "lucide-react";
 import { setDeliveryPincode } from "@/actions/auth";
 import { Button } from "@/components/ui/button";
+import { UseLocationButton } from "@/components/layout/use-location-button";
 import { useRunAction } from "@/hooks/use-action";
 
 type CheckResult = { serviceable: boolean; etaMinutes: number | null; pincode: string };
@@ -84,7 +85,23 @@ export function DeliveryCheck({
         </div>
       </div>
 
-      <form onSubmit={submit} noValidate className="mt-5 flex gap-2">
+      <UseLocationButton
+        className="mt-5"
+        onFound={(found) => {
+          setValue(found.pincode);
+          setError(null);
+          setResult({ serviceable: found.serviceable, etaMinutes: found.etaMinutes, pincode: found.pincode });
+          setEditing(false);
+        }}
+      />
+      <div className="my-4 flex items-center gap-3 text-xs font-bold tracking-wide text-stone-400 uppercase" aria-hidden>
+        <span className="h-px flex-1 bg-stone-200" />
+        or type it
+        <span className="h-px flex-1 bg-stone-200" />
+      </div>
+
+      <form onSubmit={submit} noValidate className="flex gap-2">
+
         <label htmlFor="hero-pincode" className="sr-only">
           Pincode
         </label>

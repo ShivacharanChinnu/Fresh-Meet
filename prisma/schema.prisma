@@ -22,7 +22,8 @@ datasource db {
 
 model User {
   id          String    @id @default(cuid())
-  phone       String    @unique // E.164, e.g. +919876543210
+  phone       String?   @unique // E.164, e.g. +919876543210. Null for accounts made with Google.
+  googleSub   String?   @unique // Google's stable account id (the OIDC `sub` claim)
   name        String?
   email       String?
   role        String    @default("CUSTOMER") // CUSTOMER | ADMIN

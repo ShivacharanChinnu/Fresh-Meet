@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { CheckCircle2, ChevronDown, MapPin, X, XCircle } from "lucide-react";
 import { clearDeliveryPincode, setDeliveryPincode } from "@/actions/auth";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { useRunAction } from "@/hooks/use-action";
 import { cn } from "@/lib/utils";
+import { UseLocationButton } from "./use-location-button";
 
 // Tapping the location pill opens a large, number-only sheet. Simple enough for anyone to use.
 export function PincodeChip({ pincode, className, full = false }: { pincode: string | null; className?: string; full?: boolean }) {
@@ -79,7 +81,7 @@ export function PincodeChip({ pincode, className, full = false }: { pincode: str
         <ChevronDown className="h-4 w-4 shrink-0 text-stone-400 transition group-hover:text-brand-600" aria-hidden />
       </button>
 
-      {open && (
+      {open && createPortal(
         <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label="Enter your pincode">
           <button type="button" aria-label="Close" className="animate-fade-in absolute inset-0 bg-stone-900/50 backdrop-blur-sm" onClick={() => setOpen(false)} />
           <div className="animate-sheet-up relative w-full max-w-md rounded-t-[2rem] bg-white p-6 pb-8 shadow-lift sm:rounded-3xl">
@@ -99,7 +101,27 @@ export function PincodeChip({ pincode, className, full = false }: { pincode: str
               </button>
             </div>
 
+            <UseLocationButton
+              className="mb-1"
+              onFound={(found) => {
+                setOpen(false);
+                setValue("");
+                setError(null);
+                if (found.serviceable) {
+                  toast.show(`Great! We deliver to ${found.pincode} in about ${found.etaMinutes ?? 45} minutes.`, "success");
+                } else {
+                  toast.show(`Sorry, we do not deliver to ${found.pincode} yet.`, "error");
+                }
+              }}
+            />
+            <div className="my-5 flex items-center gap-3 text-xs font-bold tracking-wide text-stone-400 uppercase" aria-hidden>
+              <span className="h-px flex-1 bg-stone-200" />
+              or type it
+              <span className="h-px flex-1 bg-stone-200" />
+            </div>
+
             <form onSubmit={submit} noValidate className="space-y-4">
+
               <label htmlFor="pincode-input" className="sr-only">Pincode</label>
               <input
                 id="pincode-input"
@@ -129,7 +151,8 @@ export function PincodeChip({ pincode, className, full = false }: { pincode: str
               </button>
             )}
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

@@ -7,7 +7,7 @@ import { CartLink } from "./cart-link";
 import { PincodeChip } from "./pincode-chip";
 import { SearchForm } from "./search-form";
 
-type HeaderUser = { name: string | null; phone: string; role: string } | null;
+type HeaderUser = { name: string | null; phone: string | null; role: string } | null;
 
 // Mobile: a slim app bar (logo, search, cart, account) and a full-width delivery-area row.
 // Desktop: one bar with search and category links.
