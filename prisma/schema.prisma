@@ -1,0 +1,332 @@
+// Taaza Maans: meat ordering platform data model.
+//
+// Conventions
+// - Money is stored as integer paise (1 INR = 100 paise) to avoid float errors.
+// - Enum-like fields are stored as strings and validated in code (lib/*), so the
+//   schema only uses portable column types.
+// - Quantities for scaled units (KG, LITRE) are stored in base units (grams / ml).
+//   Count units (PIECE, PACK, DOZEN) are stored as whole numbers.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Identity & access
+// ---------------------------------------------------------------------------
+
+model User {
+  id          String    @id @default(cuid())
+  phone       String    @unique // E.164, e.g. +919876543210
+  name        String?
+  email       String?
+  role        String    @default("CUSTOMER") // CUSTOMER | ADMIN
+  isActive    Boolean   @default(true)
+  lastLoginAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  addresses Address[]
+  orders    Order[]
+  sessions  Session[]
+
+  @@index([role])
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique // SHA-256 of the random cookie token; the raw token is never stored
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model OtpChallenge {
+  id         String    @id @default(cuid())
+  phone      String
+  codeHash   String // HMAC-SHA256 of the code; the plain OTP is never stored
+  attempts   Int       @default(0)
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([phone, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Customer data
+// ---------------------------------------------------------------------------
+
+model Address {
+  id        String   @id @default(cuid())
+  userId    String
+  label     String   @default("Home") // Home | Work | Other
+  fullName  String
+  phone     String
+  line1     String
+  landmark  String?
+  locality  String
+  city      String
+  pincode   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// ---------------------------------------------------------------------------
+// Catalog
+// ---------------------------------------------------------------------------
+
+// Two-level taxonomy: top-level species (Goat, Sheep, Chicken, later Milk, Eggs)
+// with child groups (Head & Brain, Chops, Curry Cut ...). Products belong to a group.
+model Category {
+  id           String     @id @default(cuid())
+  name         String
+  slug         String     @unique
+  description  String?
+  icon         String? // lucide icon key, e.g. "beef", "drumstick", "milk"
+  imageUrl     String? // photo shown on tiles, e.g. /images/goat-meat.jpg
+  accent       String? // tailwind colour family, e.g. "amber", "rose", "sky"
+  parentId     String?
+  isActive     Boolean    @default(true)
+  isComingSoon Boolean    @default(false)
+  sortOrder    Int        @default(0)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  parent       Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children     Category[] @relation("CategoryTree")
+  products     Product[]
+
+  @@index([parentId, sortOrder])
+}
+
+model Product {
+  id             String   @id @default(cuid())
+  name           String
+  slug           String   @unique
+  description    String?
+  servingHint    String? // e.g. "Serves 2 per kg"
+  imageUrl       String?
+  unit           String   @default("KG") // KG | LITRE | PIECE | PACK | DOZEN
+  pricePaise     Int // price per unit
+  minQty         Int      @default(250) // base units (g / ml) for scaled units, count otherwise
+  stepQty        Int      @default(250)
+  maxQty         Int      @default(5000)
+  tags           String   @default("") // comma separated: bestseller,fresh,combo
+  isFeatured     Boolean  @default(false)
+  isActive       Boolean  @default(true)
+  sortOrder      Int      @default(0)
+  categoryId     String
+  priceUpdatedAt DateTime @default(now())
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  category      Category       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  storeProducts StoreProduct[]
+  priceHistory  PriceHistory[]
+  orderItems    OrderItem[]
+
+  @@index([categoryId, isActive, sortOrder])
+  @@index([isFeatured, isActive])
+}
+
+model PriceHistory {
+  id            String   @id @default(cuid())
+  productId     String
+  oldPricePaise Int
+  newPricePaise Int
+  changedById   String?
+  createdAt     DateTime @default(now())
+  product       Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Stores, delivery areas and inventory
+// ---------------------------------------------------------------------------
+
+model Store {
+  id                     String   @id @default(cuid())
+  name                   String
+  slug                   String   @unique
+  phone                  String
+  addressLine            String
+  locality               String
+  city                   String
+  pincode                String
+  latitude               Float?
+  longitude              Float?
+  opensAt                String   @default("08:00") // HH:mm, business time (IST)
+  closesAt               String   @default("21:00")
+  prepMinutes            Int      @default(20)
+  travelMinutes          Int      @default(25)
+  slotMinutes            Int      @default(30) // delivery window length
+  slotCapacity           Int      @default(10) // max orders per delivery window
+  minOrderPaise          Int      @default(30000)
+  deliveryFeePaise       Int      @default(3000)
+  freeDeliveryAbovePaise Int      @default(60000) // 0 disables free delivery
+  isActive               Boolean  @default(true)
+  isAcceptingOrders      Boolean  @default(true) // manual pause switch
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  areas         ServiceArea[]
+  storeProducts StoreProduct[]
+  orders        Order[]
+}
+
+model ServiceArea {
+  id               String  @id @default(cuid())
+  storeId          String
+  pincode          String
+  locality         String?
+  extraMinutes     Int     @default(0) // added to ETA for this pincode
+  deliveryFeePaise Int? // overrides the store fee when set
+  isActive         Boolean @default(true)
+  store            Store   @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@unique([storeId, pincode])
+  @@index([pincode, isActive])
+}
+
+model StoreProduct {
+  storeId     String
+  productId   String
+  isAvailable Boolean  @default(true)
+  stockQty    Int? // base units; null = unlimited
+  updatedAt   DateTime @updatedAt
+  store       Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([storeId, productId])
+  @@index([productId])
+}
+
+// ---------------------------------------------------------------------------
+// Promotions
+// ---------------------------------------------------------------------------
+
+model Coupon {
+  id               String    @id @default(cuid())
+  code             String    @unique
+  title            String
+  kind             String // PERCENT | FLAT
+  value            Int // percent (1-100) or paise for FLAT
+  maxDiscountPaise Int?
+  minOrderPaise    Int       @default(0)
+  usageLimit       Int?
+  usedCount        Int       @default(0)
+  startsAt         DateTime?
+  expiresAt        DateTime?
+  isActive         Boolean   @default(true)
+  createdAt        DateTime  @default(now())
+}
+
+// ---------------------------------------------------------------------------
+// Orders
+// ---------------------------------------------------------------------------
+
+model Order {
+  id               String    @id @default(cuid())
+  number           String    @unique
+  userId           String
+  storeId          String
+  status           String    @default("PLACED") // see lib/order-status.ts
+  paymentMethod    String // COD | UPI
+  paymentStatus    String    @default("PENDING") // PENDING | PAID
+  deliveryType     String // ASAP | SCHEDULED
+  windowStart      DateTime
+  windowEnd        DateTime
+  estimatedAt      DateTime
+  couponCode       String?
+  subtotalPaise    Int
+  deliveryFeePaise Int
+  discountPaise    Int       @default(0)
+  totalPaise       Int
+  contactName      String // address snapshot, so history survives address edits
+  contactPhone     String
+  addressLine      String
+  locality         String
+  city             String
+  pincode          String
+  notes            String?
+  idempotencyKey   String
+  cancelReason     String?
+  placedAt         DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  deliveredAt      DateTime?
+  cancelledAt      DateTime?
+
+  user   User         @relation(fields: [userId], references: [id], onDelete: Restrict)
+  store  Store        @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  items  OrderItem[]
+  events OrderEvent[]
+
+  @@unique([userId, idempotencyKey])
+  @@index([status, placedAt])
+  @@index([storeId, windowStart])
+  @@index([userId, placedAt])
+}
+
+model OrderItem {
+  id             String  @id @default(cuid())
+  orderId        String
+  productId      String
+  nameSnapshot   String
+  unit           String
+  unitPricePaise Int
+  quantity       Int
+  lineTotalPaise Int
+  order          Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product        Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+model OrderEvent {
+  id        String   @id @default(cuid())
+  orderId   String
+  status    String
+  note      String?
+  actor     String // CUSTOMER | ADMIN | SYSTEM
+  createdAt DateTime @default(now())
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Operations
+// ---------------------------------------------------------------------------
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String
+  entityType String
+  entityId   String?
+  summary    String
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+// Key/value settings: announcement, ordering switch, UPI ID.
+model Setting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
