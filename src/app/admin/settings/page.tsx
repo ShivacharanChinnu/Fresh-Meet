@@ -16,8 +16,8 @@ export default async function AdminSettingsPage() {
   const settings = await getSettings();
   return (
     <>
-      <PageHeader title="Settings" description="Site-wide switches, the announcement bar and payment options." />
-      <SettingsForm initial={{ announcement: settings.announcement, orderingEnabled: settings.orderingEnabled, upiId: settings.upiId }} />
+      <PageHeader title="Settings" description="Store on or off and payment options." />
+      <SettingsForm initial={{ orderingEnabled: settings.orderingEnabled, upiId: settings.upiId }} />
     </>
   );
 }

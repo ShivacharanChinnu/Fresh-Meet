@@ -33,11 +33,13 @@ export function LoginFlow({
   next,
   devMode,
   googleEnabled = false,
+  phoneEnabled = true,
   notice = null,
 }: {
   next: string;
   devMode: boolean;
   googleEnabled?: boolean;
+  phoneEnabled?: boolean;
   notice?: string | null;
 }) {
   const router = useRouter();
@@ -147,10 +149,14 @@ export function LoginFlow({
         </div>
 
         {step === "phone" ? (
-          <form onSubmit={onPhoneSubmit} noValidate className="mt-6 space-y-6">
+          <div className="mt-6 space-y-6">
             <div className="text-center">
               <h1 className="text-2xl font-black tracking-tight text-ink">Sign in to continue</h1>
-              <p className="mt-2 text-base text-stone-600">Enter your mobile number. We will send you a 6-digit code. No password needed.</p>
+              <p className="mt-2 text-base text-stone-600">
+                {googleEnabled
+                  ? "Sign in with your Google account. Then add your mobile number so we can reach you about deliveries."
+                  : "Enter your mobile number. We will send you a 6-digit code. No password needed."}
+              </p>
             </div>
 
             {notice && (
@@ -160,22 +166,25 @@ export function LoginFlow({
             )}
 
             {googleEnabled && (
-              <>
-                <a
-                  href={`/api/auth/google?next=${encodeURIComponent(next)}`}
-                  className={buttonClasses({ variant: "outline", size: "lg", block: true })}
-                >
-                  <GoogleMark />
-                  Continue with Google
-                </a>
-                <div className="flex items-center gap-3 text-xs font-bold tracking-wide text-stone-400 uppercase" aria-hidden>
-                  <span className="h-px flex-1 bg-stone-200" />
-                  or use mobile number
-                  <span className="h-px flex-1 bg-stone-200" />
-                </div>
-              </>
+              <a
+                href={`/api/auth/google?next=${encodeURIComponent(next)}`}
+                className={buttonClasses({ variant: "primary", size: "lg", block: true })}
+              >
+                <GoogleMark />
+                Continue with Google
+              </a>
             )}
 
+            {googleEnabled && phoneEnabled && (
+              <div className="flex items-center gap-3 text-xs font-bold tracking-wide text-stone-400 uppercase" aria-hidden>
+                <span className="h-px flex-1 bg-stone-200" />
+                or use mobile number
+                <span className="h-px flex-1 bg-stone-200" />
+              </div>
+            )}
+
+            {phoneEnabled && (
+            <form onSubmit={onPhoneSubmit} noValidate className="space-y-6">
             <div>
               <label htmlFor="login-phone" className="mb-2 block text-sm font-semibold text-stone-800">
                 Mobile number
@@ -202,7 +211,15 @@ export function LoginFlow({
             <Button type="submit" size="lg" block pending={pending}>
               Send code
             </Button>
-          </form>
+            </form>
+            )}
+
+            {!googleEnabled && !phoneEnabled && (
+              <p className="rounded-2xl bg-stone-100 px-4 py-3 text-center text-sm font-semibold text-stone-700">
+                Sign-in is getting ready. Please check back shortly.
+              </p>
+            )}
+          </div>
         ) : (
           <div className="mt-6 space-y-6">
             <div className="text-center">

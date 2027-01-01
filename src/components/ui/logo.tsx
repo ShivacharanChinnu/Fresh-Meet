@@ -19,10 +19,10 @@ export function LogoMark({ className }: { className?: string }) {
 export function Logo({ variant = "default", className }: { variant?: "default" | "light"; className?: string }) {
   const light = variant === "light";
   return (
-    <Link href="/" className={clsx("group inline-flex min-w-0 items-center gap-2.5", className)} aria-label={`${BRAND.name} home`}>
-      <LogoMark />
-      <span className="min-w-0 leading-none">
-        <span className={clsx("block truncate text-[17px] font-black tracking-tight", light ? "text-white" : "text-ink")}>
+    <Link href="/" className={clsx("group inline-flex shrink-0 items-center gap-2.5", className)} aria-label={`${BRAND.name} home`}>
+      <LogoMark className="max-[379px]:hidden" />
+      <span className="leading-none">
+        <span className={clsx("block whitespace-nowrap text-[17px] font-black tracking-tight", light ? "text-white" : "text-ink")}>
           {BRAND.name}
         </span>
         <span className={clsx("mt-1 hidden text-[10px] font-semibold tracking-[0.16em] uppercase sm:block", light ? "text-white/60" : "text-stone-500")}>

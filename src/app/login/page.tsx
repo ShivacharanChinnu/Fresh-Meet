@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { LoginFlow } from "@/components/auth/login-flow";
 import { googleConfigured } from "@/lib/auth/google";
 import { getCurrentUser } from "@/lib/auth/session";
+import { smsConfigured } from "@/lib/auth/sms";
 import { firstParam, type SearchParamsInput } from "@/lib/search-params";
 import { safeNextPath } from "@/lib/utils";
 import { redirect } from "next/navigation";
@@ -12,10 +13,10 @@ export const metadata: Metadata = {
 };
 
 const NOTICES: Record<string, string> = {
-  "google-cancelled": "Google sign-in was cancelled. You can try again or use your mobile number.",
+  "google-cancelled": "Google sign-in was cancelled. You can try again.",
   "google-failed": "We could not sign you in with Google. Please try again.",
   "google-unverified": "Your Google email is not verified. Verify it in Google and try again.",
-  "google-unavailable": "Google sign-in is not available right now. Please use your mobile number.",
+  "google-unavailable": "Google sign-in is not available right now. Please try again shortly.",
   disabled: "This account is disabled. Please contact the store.",
 };
 
@@ -33,6 +34,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       next={next}
       devMode={process.env.NODE_ENV !== "production"}
       googleEnabled={googleConfigured()}
+      phoneEnabled={smsConfigured()}
       notice={notice}
     />
   );

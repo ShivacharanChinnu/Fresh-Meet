@@ -3,14 +3,12 @@ import type { ReactNode } from "react";
 import { BRAND } from "@/lib/config";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getCatalog } from "@/lib/catalog";
-import { getSettings } from "@/lib/settings";
 import { getDeliveryPincode } from "@/lib/request";
 import { ToastProvider } from "@/components/ui/toast";
 import { SiteHeader } from "@/components/layout/site-header";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { MobileNav } from "@/components/layout/mobile-nav";
 import { StoreShell } from "@/components/layout/store-shell";
-import { AnnouncementBar } from "@/components/layout/announcement-bar";
 import "./globals.css";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
@@ -41,12 +39,7 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const [user, catalog, settings, pincode] = await Promise.all([
-    getCurrentUser(),
-    getCatalog(),
-    getSettings(),
-    getDeliveryPincode(),
-  ]);
+  const [user, catalog, pincode] = await Promise.all([getCurrentUser(), getCatalog(), getDeliveryPincode()]);
 
   return (
     <html lang="en-IN" data-scroll-behavior="smooth">
@@ -60,14 +53,11 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           </a>
           <StoreShell
             header={
-              <>
-                <AnnouncementBar message={settings.announcement} />
-                <SiteHeader
-                  species={catalog.species}
-                  user={user ? { name: user.name, phone: user.phone, role: user.role } : null}
-                  pincode={pincode}
-                />
-              </>
+              <SiteHeader
+                species={catalog.species}
+                user={user ? { name: user.name, phone: user.phone, role: user.role } : null}
+                pincode={pincode}
+              />
             }
             footer={<SiteFooter species={catalog.species} />}
             tabs={<MobileNav isSignedIn={Boolean(user)} />}

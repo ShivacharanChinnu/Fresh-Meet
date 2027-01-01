@@ -6,6 +6,7 @@ import { setDeliveryPincodeFromLocation } from "@/actions/auth";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { useRunAction } from "@/hooks/use-action";
+import { LOCATION_PROBLEM_MESSAGES, readCurrentPosition } from "@/lib/browser-location";
 
 export type LocationFound = { pincode: string; serviceable: boolean; etaMinutes: number | null };
 
@@ -15,30 +16,18 @@ export function UseLocationButton({ onFound, className }: { onFound: (found: Loc
   const { run, pending } = useRunAction();
   const toast = useToast();
 
-  const locate = () => {
-    if (!navigator.geolocation) {
-      toast.show("This phone cannot share its location. Please type your pincode.", "error");
+  const locate = async () => {
+    setLocating(true);
+    const position = await readCurrentPosition();
+    setLocating(false);
+    if (!position.ok) {
+      toast.show(LOCATION_PROBLEM_MESSAGES[position.problem], "error");
       return;
     }
-    setLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        setLocating(false);
-        run(() => setDeliveryPincodeFromLocation({ lat: coords.latitude, lng: coords.longitude }), {
-          onSuccess: (data) => onFound({ pincode: data.pincode, serviceable: data.serviceable, etaMinutes: data.etaMinutes }),
-        });
-      },
-      (error) => {
-        setLocating(false);
-        toast.show(
-          error.code === error.PERMISSION_DENIED
-            ? "Location is turned off. Allow it in your phone settings, or type your pincode."
-            : "We could not find your location. Please type your pincode.",
-          "error",
-        );
-      },
-      { enableHighAccuracy: false, timeout: 10_000, maximumAge: 5 * 60_000 },
-    );
+    const { lat, lng } = position;
+    run(() => setDeliveryPincodeFromLocation({ lat, lng }), {
+      onSuccess: (data) => onFound({ pincode: data.pincode, serviceable: data.serviceable, etaMinutes: data.etaMinutes }),
+    });
   };
 
   return (

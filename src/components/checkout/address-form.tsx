@@ -2,11 +2,14 @@
 
 import { useState, type FormEvent } from "react";
 import { clsx } from "clsx";
-import { Briefcase, House, MapPin } from "lucide-react";
+import { Briefcase, House, LocateFixed, MapPin } from "lucide-react";
 import { saveAddress } from "@/actions/addresses";
+import { lookupAddressFromLocation } from "@/actions/location";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
+import { useToast } from "@/components/ui/toast";
 import { useRunAction } from "@/hooks/use-action";
+import { LOCATION_PROBLEM_MESSAGES, readCurrentPosition } from "@/lib/browser-location";
 import { addressInput } from "@/lib/validation";
 
 export type AddressFormValues = {
@@ -97,11 +100,41 @@ export function AddressForm({
     pincode: initial?.pincode ?? "",
   });
   const [errors, setErrors] = useState<Errors>({});
+  const [locating, setLocating] = useState(false);
   const { run, pending } = useRunAction();
+  const toast = useToast();
 
   const setText = (key: TextKey, value: string) => {
     setValues((current) => ({ ...current, [key]: value }));
     setErrors((current) => ({ ...current, [key]: undefined }));
+  };
+
+  // Fills the area, city, pincode and landmark from the phone's position. The house or flat is always typed by the customer.
+  const fillFromLocation = async () => {
+    setLocating(true);
+    const position = await readCurrentPosition();
+    if (!position.ok) {
+      setLocating(false);
+      toast.show(LOCATION_PROBLEM_MESSAGES[position.problem], "error");
+      return;
+    }
+    const result = await lookupAddressFromLocation({ lat: position.lat, lng: position.lng });
+    setLocating(false);
+    if (!result.ok) {
+      toast.show(result.error, "error");
+      return;
+    }
+    const found = result.data;
+    setValues((current) => ({
+      ...current,
+      line1: found.line1 || current.line1,
+      locality: found.locality || current.locality,
+      city: found.city || current.city,
+      landmark: found.landmark || current.landmark,
+      pincode: found.pincode,
+    }));
+    setErrors({});
+    toast.show("Address filled in. Check it and add your house or flat number.", "success");
   };
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -127,6 +160,13 @@ export function AddressForm({
 
   return (
     <form id={formId} onSubmit={submit} noValidate className="space-y-5">
+      <div>
+        <Button type="button" variant="secondary" size="lg" block pending={locating} onClick={fillFromLocation} icon={<LocateFixed className="h-5 w-5" aria-hidden />}>
+          Fill from my current location
+        </Button>
+        <p className="mt-2 text-center text-sm text-stone-500">Fills the area, city, pincode and landmark. Add your house or flat yourself.</p>
+      </div>
+
       <fieldset>
         <legend className="mb-2.5 text-sm font-semibold text-stone-800">Save this address as</legend>
         <div className="grid grid-cols-3 gap-2">

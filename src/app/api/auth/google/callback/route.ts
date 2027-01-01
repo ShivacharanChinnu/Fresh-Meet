@@ -41,7 +41,13 @@ export async function GET(request: NextRequest) {
 
   const session = await issueSession(account.userId);
   const next = safeNextPath(attempt.next, "/");
-  const destination = next !== "/" ? next : account.role === "ADMIN" ? "/admin" : "/account";
+  const destination = account.needsPhone
+    ? `/complete-profile?next=${encodeURIComponent(next)}`
+    : next !== "/"
+      ? next
+      : account.role === "ADMIN"
+        ? "/admin"
+        : "/account";
 
   const response = NextResponse.redirect(new URL(destination, siteBase()));
   response.cookies.delete({ name: GOOGLE_STATE_COOKIE, path: "/api/auth/google" });

@@ -12,7 +12,7 @@ import { isValidPincode } from "@/lib/pincode";
 import { getAreaAvailability } from "@/lib/catalog";
 import { reverseGeocodePincode, type LocationFailure } from "@/lib/geocode";
 import { OTP_MAX_ATTEMPTS, OTP_TTL_MINUTES, PINCODE_COOKIE_DAYS } from "@/lib/config";
-import { locationInput, normalizePhone, otpRequestInput, otpVerifyInput, profileInput, firstIssue } from "@/lib/validation";
+import { locationInput, mobileInput, normalizePhone, otpRequestInput, otpVerifyInput, profileInput, firstIssue } from "@/lib/validation";
 
 export async function requestOtp(input: { phone: string }): Promise<ActionResult<{ resendInSeconds: number }>> {
   const parsed = otpRequestInput.safeParse(input);
@@ -106,6 +106,29 @@ export async function updateProfile(input: { name: string; email: string }): Pro
     where: { id: user.id },
     data: { name: parsed.data.name, email: parsed.data.email || null },
   });
+  return ok();
+}
+
+const PHONE_TAKEN_MESSAGE = "That mobile number is already linked to another account. Please contact us for help.";
+
+export async function saveMobileNumber(input: { phone: string }): Promise<ActionResult> {
+  const user = await getCurrentUser();
+  if (!user) return fail("Please sign in again.");
+  const parsed = mobileInput.safeParse(input);
+  if (!parsed.success) return fail(firstIssue(parsed.error));
+  if (user.phone) return ok();
+
+  const phone = normalizePhone(parsed.data.phone);
+  if (!phone) return fail("Enter a valid 10-digit mobile number");
+  const taken = await db.user.findUnique({ where: { phone }, select: { id: true } });
+  if (taken && taken.id !== user.id) return fail(PHONE_TAKEN_MESSAGE);
+
+  try {
+    await db.user.update({ where: { id: user.id }, data: { phone } });
+  } catch (error) {
+    if ((error as { code?: string }).code === "P2002") return fail(PHONE_TAKEN_MESSAGE);
+    throw error;
+  }
   return ok();
 }
 

@@ -11,11 +11,20 @@ const CACHE_LIMIT = 1000;
 export type LocationFailure = "outside_india" | "no_pincode" | "busy" | "unavailable";
 export type LocationLookup = { ok: true; pincode: string } | { ok: false; reason: LocationFailure };
 
+export type DeliveryAddressHint = {
+  pincode: string;
+  line1: string;
+  locality: string;
+  city: string;
+  landmark: string;
+};
+export type AddressLookup = { ok: true; address: DeliveryAddressHint } | { ok: false; reason: LocationFailure };
+
 export type NominatimResponse = {
-  address?: { postcode?: string; country_code?: string };
+  address?: Record<string, string | undefined>;
 };
 
-type CacheEntry = { lookup: LocationLookup; expiresAt: number };
+type CacheEntry = { data: NominatimResponse; expiresAt: number };
 
 const cache = new Map<string, CacheEntry>();
 let lastRequestAt = 0;
@@ -28,11 +37,37 @@ export function pincodeFromNominatim(data: NominatimResponse): LocationLookup {
   return { ok: true, pincode };
 }
 
+function tidy(value: string | undefined, max: number): string {
+  return (value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+}
+
+// Maps OpenStreetMap's address parts onto the checkout form. Any field the map does not know stays empty.
+// The house or flat is never guessed, so line 1 only holds a house number the map itself provides.
+export function addressFromNominatim(data: NominatimResponse): AddressLookup {
+  const pin = pincodeFromNominatim(data);
+  if (!pin.ok) return pin;
+  const a = data.address ?? {};
+  const road = a.road ?? a.pedestrian ?? a.footway ?? a.path;
+  const area = a.suburb ?? a.neighbourhood ?? a.quarter ?? a.village ?? a.hamlet;
+  return {
+    ok: true,
+    address: {
+      pincode: pin.pincode,
+      line1: tidy(a.house_number, 140),
+      locality: tidy([road, area].filter(Boolean).join(", "), 80),
+      city: tidy(a.city ?? a.town ?? a.municipality ?? a.county ?? a.state_district, 60),
+      landmark: tidy(a.amenity ?? a.building ?? a.shop ?? a.tourism ?? a.leisure ?? a.office, 120),
+    },
+  };
+}
+
+type Fetched = { ok: true; data: NominatimResponse } | { ok: false; reason: LocationFailure };
+
 // Rounding to three decimals groups requests within about 110 metres, so repeat taps hit the cache.
-export async function reverseGeocodePincode(lat: number, lng: number): Promise<LocationLookup> {
+async function fetchNominatim(lat: number, lng: number): Promise<Fetched> {
   const key = `${lat.toFixed(3)},${lng.toFixed(3)}`;
   const cached = cache.get(key);
-  if (cached && cached.expiresAt > Date.now()) return cached.lookup;
+  if (cached && cached.expiresAt > Date.now()) return { ok: true, data: cached.data };
 
   const now = Date.now();
   if (now - lastRequestAt < MIN_GAP_MS) return { ok: false, reason: "busy" };
@@ -59,8 +94,19 @@ export async function reverseGeocodePincode(lat: number, lng: number): Promise<L
     return { ok: false, reason: "unavailable" };
   }
 
-  const lookup = pincodeFromNominatim(data);
   if (cache.size >= CACHE_LIMIT) cache.clear();
-  cache.set(key, { lookup, expiresAt: Date.now() + CACHE_TTL_MS });
-  return lookup;
+  cache.set(key, { data, expiresAt: Date.now() + CACHE_TTL_MS });
+  return { ok: true, data };
+}
+
+export async function reverseGeocodePincode(lat: number, lng: number): Promise<LocationLookup> {
+  const fetched = await fetchNominatim(lat, lng);
+  if (!fetched.ok) return fetched;
+  return pincodeFromNominatim(fetched.data);
+}
+
+export async function reverseGeocodeAddress(lat: number, lng: number): Promise<AddressLookup> {
+  const fetched = await fetchNominatim(lat, lng);
+  if (!fetched.ok) return fetched;
+  return addressFromNominatim(fetched.data);
 }

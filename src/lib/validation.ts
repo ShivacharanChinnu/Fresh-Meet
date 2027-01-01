@@ -23,6 +23,8 @@ export const phoneField = z
   .string()
   .refine((value) => normalizePhone(value) !== null, "Enter a valid 10-digit mobile number");
 
+export const mobileInput = z.object({ phone: phoneField });
+
 export const pincodeField = z.string().trim().regex(PINCODE_REGEX, "Enter a valid 6-digit pincode");
 
 export const locationInput = z.object({
@@ -212,7 +214,6 @@ export const couponInput = z
   });
 
 export const settingsInput = z.object({
-  announcement: text(200),
   orderingEnabled: z.boolean(),
   upiId: z
     .string()

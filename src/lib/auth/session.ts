@@ -74,6 +74,7 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
 export async function requireUser(nextPath = "/account"): Promise<SessionUser> {
   const user = await getCurrentUser();
   if (!user) redirect(`/login?next=${encodeURIComponent(nextPath)}`);
+  if (!user.phone && user.role !== "ADMIN") redirect(`/complete-profile?next=${encodeURIComponent(nextPath)}`);
   return user;
 }
 

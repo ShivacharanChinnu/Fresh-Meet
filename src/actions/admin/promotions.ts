@@ -90,7 +90,6 @@ export async function saveSettings(input: SettingsInput): Promise<ActionResult> 
   const data = parsed.data;
 
   const entries: Array<[string, string]> = [
-    ["announcement", data.announcement],
     ["ordering_enabled", data.orderingEnabled ? "true" : "false"],
     ["upi_id", data.upiId],
   ];

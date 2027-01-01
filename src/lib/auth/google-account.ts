@@ -1,7 +1,9 @@
 import { db } from "@/lib/db";
 import type { GoogleProfile } from "./google";
 
-export type GoogleAccount = { ok: true; userId: string; role: string } | { ok: false; reason: "disabled" };
+export type GoogleAccount =
+  | { ok: true; userId: string; role: string; needsPhone: boolean }
+  | { ok: false; reason: "disabled" };
 
 // Customers are created on first Google sign-in. The seeded admin is linked once, by its verified email,
 // so the store owner can sign in with Google without an SMS code.
@@ -21,6 +23,13 @@ export async function resolveGoogleAccount(profile: GoogleProfile): Promise<Goog
 
   if (!user.isActive) return { ok: false, reason: "disabled" };
 
-  await db.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
-  return { ok: true, userId: user.id, role: user.role };
+  user = await db.user.update({
+    where: { id: user.id },
+    data: {
+      lastLoginAt: new Date(),
+      name: user.name ?? profile.name,
+      email: user.email ?? profile.email,
+    },
+  });
+  return { ok: true, userId: user.id, role: user.role, needsPhone: user.phone === null && user.role !== "ADMIN" };
 }
