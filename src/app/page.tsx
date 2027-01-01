@@ -23,7 +23,7 @@ export default async function HomePage() {
 
   return (
     <>
-      <Hero pincode={pincode} etaMinutes={availability?.etaMinutes ?? null} serviceable={serviceable} />
+      <Hero />
 
       <section className="mx-auto mt-8 max-w-7xl px-4 sm:mt-12 sm:px-6 lg:px-8" aria-labelledby="categories-heading">
         <h2 id="categories-heading" className="text-2xl font-black tracking-tight text-ink sm:text-3xl">
